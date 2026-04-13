@@ -8,3 +8,4 @@ class UserStates(StatesGroup):
 
 class AdminStates(StatesGroup):
     waiting_reject_reason = State()  # ожидание причины отклонения
+    waiting_broadcast     = State()  # ожидание текста рассылки

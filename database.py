@@ -86,6 +86,23 @@ async def update_order_status(order_id: str, status: str, **kwargs) -> None:
         await db.commit()
 
 
+async def get_orders_by_status(status: str, limit: int = 20) -> list[aiosqlite.Row]:
+    async with aiosqlite.connect(DB_PATH) as db:
+        db.row_factory = aiosqlite.Row
+        cur = await db.execute(
+            "SELECT * FROM orders WHERE status = ? ORDER BY created_at DESC LIMIT ?",
+            (status, limit),
+        )
+        return await cur.fetchall()
+
+
+async def get_all_user_ids() -> list[int]:
+    async with aiosqlite.connect(DB_PATH) as db:
+        cur = await db.execute("SELECT DISTINCT user_id FROM orders")
+        rows = await cur.fetchall()
+        return [r[0] for r in rows]
+
+
 async def get_recent_orders(limit: int = 20) -> list[aiosqlite.Row]:
     async with aiosqlite.connect(DB_PATH) as db:
         db.row_factory = aiosqlite.Row
