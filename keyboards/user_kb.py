@@ -5,7 +5,7 @@ from aiogram.types import (
     InlineKeyboardButton,
 )
 
-from config import TARIFFS
+from config import STARS_AMOUNTS
 
 
 def format_price(price: int) -> str:
@@ -15,19 +15,23 @@ def format_price(price: int) -> str:
 
 def main_menu_kb() -> ReplyKeyboardMarkup:
     return ReplyKeyboardMarkup(
-        keyboard=[[KeyboardButton(text="⭐ Купить звёзды")]],
+        keyboard=[
+            [KeyboardButton(text="⭐ Купить звёзды")],
+            [KeyboardButton(text="💬 Отзывы")],
+        ],
         resize_keyboard=True,
     )
 
 
-def tariffs_kb() -> InlineKeyboardMarkup:
+def tariffs_kb(price_per_star: int) -> InlineKeyboardMarkup:
     rows: list[list[InlineKeyboardButton]] = []
     pair: list[InlineKeyboardButton] = []
 
-    for tariff in TARIFFS:
+    for stars in STARS_AMOUNTS:
+        price = stars * price_per_star
         btn = InlineKeyboardButton(
-            text=f"⭐ {tariff['stars']} — {format_price(tariff['price'])} сум",
-            callback_data=f"tariff:{tariff['stars']}:{tariff['price']}",
+            text=f"⭐ {stars} — {format_price(price)} сум",
+            callback_data=f"tariff:{stars}",
         )
         pair.append(btn)
         if len(pair) == 2:

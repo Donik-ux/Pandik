@@ -17,12 +17,5 @@ if not ADMIN_IDS:
 if not CARD_NUMBER:
     raise ValueError("CARD_NUMBER не задан в .env файле")
 
-PRICE_PER_STAR: int = 250  # сум
-
-TARIFFS: list[dict] = [
-    {"stars": stars, "price": stars * PRICE_PER_STAR}
-    for stars in (50, 100, 250, 300, 350, 500, 750, 1000, 1500, 2500)
-]
-
-# Быстрый доступ: {stars: price}
-TARIFFS_MAP: dict[int, int] = {t["stars"]: t["price"] for t in TARIFFS}
+# Доступные пакеты звёзд (количество). Цена хранится в БД и меняется из админ-панели.
+STARS_AMOUNTS: list[int] = [50, 100, 250, 300, 350, 500, 750, 1000, 1500, 2500]

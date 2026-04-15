@@ -26,9 +26,9 @@ async def set_commands(bot: Bot) -> None:
         BotCommand(command="cancel", description="❌ Отменить операцию"),
     ]
     admin_cmds = user_cmds + [
-        BotCommand(command="orders",     description="📋 Последние заказы"),
-        BotCommand(command="stats",      description="📊 Статистика продаж"),
-        BotCommand(command="admin_help", description="🛠 Команды админа"),
+        BotCommand(command="admin",  description="🛠 Панель администратора"),
+        BotCommand(command="orders", description="📋 Последние заказы"),
+        BotCommand(command="stats",  description="📊 Статистика продаж"),
     ]
     await bot.set_my_commands(user_cmds, scope=BotCommandScopeDefault())
     for admin_id in ADMIN_IDS:

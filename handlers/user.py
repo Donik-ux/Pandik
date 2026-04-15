@@ -10,8 +10,8 @@ from aiogram.types import (
     Message,
 )
 
-from config import ADMIN_IDS, CARD_NUMBER, TARIFFS_MAP
-from database import create_order, get_order, update_order_status
+from config import ADMIN_IDS, CARD_NUMBER, STARS_AMOUNTS
+from database import create_order, get_order, get_price_per_star, update_order_status
 from keyboards.admin_kb import order_actions_kb
 from keyboards.user_kb import format_price, main_menu_kb, paid_kb, tariffs_kb
 from states import UserStates
@@ -32,10 +32,11 @@ def _esc(text: str | None) -> str:
 @router.message(CommandStart())
 async def cmd_start(message: Message, state: FSMContext) -> None:
     await state.clear()
+    price = await get_price_per_star()
     await message.answer(
         "👋 <b>Добро пожаловать в магазин Telegram Stars!</b>\n\n"
         "⭐ Здесь вы можете купить звёзды для себя или в подарок.\n"
-        "💰 Цена: <b>250 сум</b> за 1 звезду\n\n"
+        f"💰 Цена: <b>{format_price(price)} сум</b> за 1 звезду\n\n"
         "Нажмите кнопку ниже, чтобы начать покупку 👇",
         reply_markup=main_menu_kb(),
     )
@@ -65,13 +66,26 @@ async def cmd_cancel(message: Message, state: FSMContext) -> None:
 #  Выбор тарифа
 # ──────────────────────────────────────────────
 
+@router.message(F.text == "💬 Отзывы")
+async def reviews(message: Message) -> None:
+    from aiogram.types import InlineKeyboardMarkup, InlineKeyboardButton
+    await message.answer(
+        "💬 <b>Отзывы наших покупателей</b>\n\n"
+        "Читайте реальные отзывы в нашем канале 👇",
+        reply_markup=InlineKeyboardMarkup(inline_keyboard=[[
+            InlineKeyboardButton(text="💬 Канал с отзывами", url="https://t.me/+VXhKUeJkHto4YjNi")
+        ]]),
+    )
+
+
 @router.message(F.text == "⭐ Купить звёзды")
 async def buy_stars(message: Message, state: FSMContext) -> None:
     await state.clear()
+    price = await get_price_per_star()
     await message.answer(
         "⭐ <b>Выберите количество звёзд:</b>\n\n"
-        "💰 Цена: <b>250 сум</b> за 1 звезду",
-        reply_markup=tariffs_kb(),
+        f"💰 Цена: <b>{format_price(price)} сум</b> за 1 звезду",
+        reply_markup=tariffs_kb(price),
     )
 
 
@@ -89,17 +103,19 @@ async def callback_cancel(callback: CallbackQuery, state: FSMContext) -> None:
 @router.callback_query(F.data.startswith("tariff:"))
 async def tariff_selected(callback: CallbackQuery, state: FSMContext) -> None:
     try:
-        _, stars_str, _price_str = callback.data.split(":")
+        _, stars_str = callback.data.split(":", 1)
         stars = int(stars_str)
     except ValueError:
         await callback.answer("❌ Некорректные данные.", show_alert=True)
         return
 
-    # Берём цену из сервера, а не из callback_data (защита от подделки)
-    price = TARIFFS_MAP.get(stars)
-    if price is None:
+    if stars not in STARS_AMOUNTS:
         await callback.answer("❌ Тариф не найден.", show_alert=True)
         return
+
+    # Берём актуальную цену из БД (защита от устаревших кнопок)
+    price_per_star = await get_price_per_star()
+    price = stars * price_per_star
 
     await state.set_state(UserStates.waiting_recipient)
     await state.update_data(stars=stars, price=price)

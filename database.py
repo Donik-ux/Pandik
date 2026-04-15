@@ -2,6 +2,7 @@ import random
 import aiosqlite
 
 DB_PATH = "bot.db"
+DEFAULT_PRICE_PER_STAR = 250  # сум (используется при первом запуске)
 
 
 async def init_db() -> None:
@@ -21,6 +22,33 @@ async def init_db() -> None:
                 created_at         TIMESTAMP DEFAULT CURRENT_TIMESTAMP
             )
         """)
+        await db.execute("""
+            CREATE TABLE IF NOT EXISTS settings (
+                key   TEXT PRIMARY KEY,
+                value TEXT NOT NULL
+            )
+        """)
+        # Установить цену по умолчанию если ещё не задана
+        await db.execute(
+            "INSERT OR IGNORE INTO settings (key, value) VALUES ('price_per_star', ?)",
+            (str(DEFAULT_PRICE_PER_STAR),),
+        )
+        await db.commit()
+
+
+async def get_price_per_star() -> int:
+    async with aiosqlite.connect(DB_PATH) as db:
+        cur = await db.execute("SELECT value FROM settings WHERE key = 'price_per_star'")
+        row = await cur.fetchone()
+        return int(row[0]) if row else DEFAULT_PRICE_PER_STAR
+
+
+async def set_price_per_star(price: int) -> None:
+    async with aiosqlite.connect(DB_PATH) as db:
+        await db.execute(
+            "INSERT OR REPLACE INTO settings (key, value) VALUES ('price_per_star', ?)",
+            (str(price),),
+        )
         await db.commit()
 
 
@@ -125,16 +153,59 @@ async def get_stats() -> dict:
         completed    = await _count("status = 'completed'")
         rejected     = await _count("status = 'rejected'")
         in_progress  = await _count("status IN ('new', 'waiting_receipt', 'pending')")
+        new_orders   = await _count("status = 'new'")
+        waiting      = await _count("status = 'waiting_receipt'")
+        pending      = await _count("status = 'pending'")
 
         cur = await db.execute(
             "SELECT COALESCE(SUM(amount), 0) FROM orders WHERE status = 'completed'"
         )
         total_amount = (await cur.fetchone())[0]
 
+        cur = await db.execute(
+            "SELECT COALESCE(SUM(amount), 0) FROM orders "
+            "WHERE status = 'completed' AND DATE(created_at) = DATE('now', 'localtime')"
+        )
+        today_amount = (await cur.fetchone())[0]
+
+        cur = await db.execute(
+            "SELECT COUNT(*) FROM orders WHERE DATE(created_at) = DATE('now', 'localtime')"
+        )
+        today_orders = (await cur.fetchone())[0]
+
+        cur = await db.execute(
+            "SELECT COALESCE(SUM(stars_count), 0) FROM orders WHERE status = 'completed'"
+        )
+        total_stars = (await cur.fetchone())[0]
+
     return {
-        "total":       total,
-        "completed":   completed,
-        "rejected":    rejected,
-        "in_progress": in_progress,
+        "total":        total,
+        "completed":    completed,
+        "rejected":     rejected,
+        "in_progress":  in_progress,
+        "new_orders":   new_orders,
+        "waiting":      waiting,
+        "pending":      pending,
         "total_amount": total_amount,
+        "today_amount": today_amount,
+        "today_orders": today_orders,
+        "total_stars":  total_stars,
     }
+
+
+async def search_orders(query: str) -> list[aiosqlite.Row]:
+    """Поиск заказа по order_id или username/recipient_username."""
+    async with aiosqlite.connect(DB_PATH) as db:
+        db.row_factory = aiosqlite.Row
+        cur = await db.execute(
+            """
+            SELECT * FROM orders
+            WHERE order_id LIKE ?
+               OR username LIKE ?
+               OR recipient_username LIKE ?
+            ORDER BY created_at DESC
+            LIMIT 10
+            """,
+            (f"%{query}%", f"%{query}%", f"%{query}%"),
+        )
+        return await cur.fetchall()

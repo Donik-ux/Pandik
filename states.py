@@ -7,5 +7,7 @@ class UserStates(StatesGroup):
 
 
 class AdminStates(StatesGroup):
-    waiting_reject_reason = State()  # ожидание причины отклонения
-    waiting_broadcast     = State()  # ожидание текста рассылки
+    waiting_reject_reason = State()   # ожидание причины отклонения
+    waiting_broadcast     = State()   # ожидание текста рассылки
+    waiting_new_price     = State()   # ожидание новой цены за звезду
+    waiting_search_order  = State()   # ожидание запроса для поиска заказа
